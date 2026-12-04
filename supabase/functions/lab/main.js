@@ -3,6 +3,7 @@ const H1 = 36e5, D1 = 864e5, FEE = 5e-4;
 const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}").default;
 const sb = createClient(Deno.env.get("SUPABASE_URL"), key, { auth: { persistSession: false } });
 let ATIVAS = /* @__PURE__ */ new Set();
+let TEND_BTC = null;
 const PROTEGIDAS = /* @__PURE__ */ new Set(["oi-reversao", "longshort-extremo"]);
 const FAPI = "https://fapi.binance.com", SPOT = "https://data-api.binance.vision/api/v3";
 async function getJSON(url, headers = {}) {
@@ -74,6 +75,7 @@ async function tendencia(log) {
       const d = cache[ativo];
       if (d.length < 210) continue;
       const dia = d[d.length - 1], s = sinal(d, a.regra);
+      if (ativo === "BTCUSDT" && a.regra === "ma50") TEND_BTC = (dia.c / s.ref - 1) * 100;
       const aberta = abertas.find((x) => x.hipotese === a.hip && x.ativo === ativo);
       const cs = d.map((x) => x.c), rs = cs.slice(-21).map((x, i, a2) => i ? Math.log(x / a2[i - 1]) : 0).slice(1);
       const vol20 = sd(rs) * Math.sqrt(ativo.startsWith("^") ? 252 : 365) * 100;
@@ -157,7 +159,8 @@ async function abrir(hip, id, lado, preco, stop, alvo, expira, prev, nota, log) 
     status: "aberta",
     hipotese: hip,
     ativo: "BTCUSDT",
-    tipo: "operacao"
+    tipo: "operacao",
+    tendencia_dist: TEND_BTC
   }));
   log(`[${hip}] ${lado === 1 ? "COMPRA" : "VENDA"} a ${preco} \u2014 ${nota}`);
   return "sugest\xE3o criada";

@@ -8,6 +8,7 @@ const H1 = 3600e3, D1 = 86400e3, FEE = 0.0005;
 const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}").default;
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, key, { auth: { persistSession: false } });
 let ATIVAS = new Set<string>();
+let TEND_BTC: number | null = null; // distância (%) do BTC até a média de 50 dias
 const PROTEGIDAS = new Set(["oi-reversao", "longshort-extremo"]);
 const FAPI = "https://fapi.binance.com", SPOT = "https://data-api.binance.vision/api/v3";
 
@@ -68,6 +69,7 @@ async function tendencia(log: (m: string) => void) {
       cache[ativo] ??= ativo.startsWith("^") ? await diariosYahoo(ativo) : await diariosCripto(ativo);
       const d = cache[ativo]; if (d.length < 210) continue;
       const dia = d[d.length - 1], s = sinal(d, a.regra);
+      if (ativo === "BTCUSDT" && a.regra === "ma50") TEND_BTC = (dia.c / s.ref - 1) * 100;
       // deno-lint-ignore no-explicit-any
       const aberta = abertas.find((x: any) => x.hipotese === a.hip && x.ativo === ativo);
       // volatilidade anualizada dos últimos 20 dias (para dimensionar a posição na carteira)
@@ -103,7 +105,7 @@ async function abrir(hip: string, id: string, lado: number, preco: number, stop:
   if (ja.length) return "já registrada";
   const now = Date.now();
   await must(sb.from("sugestoes").insert({ id, dec_ts: now, criada: now, horizonte: Math.round((expira - now) / H1), lado: lado === 1 ? "COMPRA" : "VENDA", entrada: preco,
-    stop, alvo, expira, prev, concordancia: null, status: "aberta", hipotese: hip, ativo: "BTCUSDT", tipo: "operacao" }));
+    stop, alvo, expira, prev, concordancia: null, status: "aberta", hipotese: hip, ativo: "BTCUSDT", tipo: "operacao", tendencia_dist: TEND_BTC }));
   log(`[${hip}] ${lado === 1 ? "COMPRA" : "VENDA"} a ${preco} — ${nota}`);
   return "sugestão criada";
 }

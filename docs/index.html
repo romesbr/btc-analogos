@@ -146,7 +146,7 @@ let S = null, chart = null, series = null, chartInterval = "1h", chartBars = [],
 async function token() { const { data } = await sb.auth.getSession(); return data.session ? data.session.access_token : null; }
 const num = x => x == null ? x : Number(x);
 function mapSug(s) { return { id: s.id, decTs: num(s.dec_ts), criada: num(s.criada), horizonte: s.horizonte, lado: s.lado, entrada: s.entrada, stop: s.stop, alvo: s.alvo,
-  expira: num(s.expira), hipotese: s.hipotese, ativo: s.ativo, tipo: s.tipo, prev: s.prev, concordancia: s.concordancia, status: s.status, saida: s.saida, saidaT: num(s.saida_t), motivo: s.motivo, bruto: s.bruto, taxas: s.taxas, funding: s.funding, liquido: s.liquido }; }
+  expira: num(s.expira), tendencia_dist: s.tendencia_dist, hipotese: s.hipotese, ativo: s.ativo, tipo: s.tipo, prev: s.prev, concordancia: s.concordancia, status: s.status, saida: s.saida, saidaT: num(s.saida_t), motivo: s.motivo, bruto: s.bruto, taxas: s.taxas, funding: s.funding, liquido: s.liquido }; }
 async function loadState() {
   const [e, s, c, a, h, l, al, a2] = await Promise.all([sb.from("estado").select("dados").eq("id", 1).maybeSingle(), sb.from("sugestoes").select("*").order("criada", { ascending: true }),
     sb.from("config").select("dados").eq("id", 1).maybeSingle(), sb.from("avaliacoes").select("dec_ts").eq("h", 1),
@@ -274,7 +274,7 @@ function renderTable() {
     const tr = tb.insertRow();
     const dp = s.ativo && s.ativo.startsWith("^") ? 0 : s.entrada < 10 ? 4 : 1;
     const vals = [fdt(s.criada), nomeCurto(s.hipotese), nomeAtivo(s.ativo), s.tipo === "posicao" ? "até virar" : s.horizonte + " h", s.lado, fnum(s.entrada, dp), fnum(s.stop, dp), fnum(s.alvo, dp),
-      s.concordancia == null ? "—" : fnum(s.concordancia * 100, 0) + "%", (s.status === "aberta" ? "aberta" : s.motivo) + (s._fora ? " · fora da carteira" : ""), s.saida ? fnum(s.saida, dp) : "—", s.status === "fechada" ? fpct(s.liquido) : "—"];
+      s.concordancia == null ? "—" : fnum(s.concordancia * 100, 0) + "%", (s.status === "aberta" ? "aberta" : s.motivo) + (s._fora ? ` · fora da carteira (${s._motivoFora || "limite"})` : ""), s.saida ? fnum(s.saida, dp) : "—", s.status === "fechada" ? fpct(s.liquido) : "—"];
     vals.forEach((v, j) => { const td = tr.insertCell(); td.textContent = v; if (j === 4) td.className = s.lado === "COMPRA" ? "up" : "down"; if (j === 11 && s.status === "fechada") td.className = s.liquido > 0 ? "up" : "down"; });
   }
   if (!S.sugestoes.length) { const td = tb.insertRow().insertCell(); td.colSpan = 12; td.className = "mut"; td.textContent = "Nenhuma sugestão ainda. Cada hipótese só abre quando a sua regra dispara."; }
@@ -324,7 +324,8 @@ function renderTend() {
   }
 }
 // ---------- carteira simulada ----------
-const CART = { capital: 5000, risco: 0.02, maxAbertas: 2, volAlvo: 50, limiteDesde: Date.UTC(2026, 10, 24, 23, 50), // limite vale só a partir de quando foi criado (sem reescrever o passado)
+const CART = { capital: 5000, risco: 0.02, maxAbertas: 2, volAlvo: 50, desempateDesde: Date.UTC(2026, 11, 4, 14, 40), // sinais opostos simultâneos: fica o lado da tendência (média de 50 dias)
+  limiteDesde: Date.UTC(2026, 10, 24, 23, 50), // limite vale só a partir de quando foi criado (sem reescrever o passado)
   custo: 0.001, fatiaPosicao: 0.10, selicAno: 0.1375, metaMes: 2000, metaPct: 0.03,
   inicio: Date.UTC(2026, 10, 21, 22, 0), excluir: ["analogos-1h4h"] };
 const brMes = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit" });
@@ -346,7 +347,15 @@ function calcCarteira() {
     if (s.tipo !== "posicao" && s.stop != null) {
       // limite de risco: no máximo 2 operações (4%) ao mesmo tempo e nunca lados opostos (vale a partir de 24/11)
       const vivas = abertasCart.filter(o => !(o.status === "fechada" && o.saidaT <= s.criada));
-      if (s.criada >= CART.limiteDesde && (vivas.length >= CART.maxAbertas || vivas.some(o => o.lado !== s.lado))) { s._fora = true; s._rs = 0; s._aberto = 0; continue; }
+      // desempate: se outra regra mandou o lado oposto no mesmo momento (até 10 min), fica só o lado a favor da tendência
+      if (s.criada >= CART.desempateDesde) {
+        const oposto = ops.some(o => o !== s && o.tipo !== "posicao" && o.stop != null && o.lado !== s.lado && Math.abs(o.criada - s.criada) <= 10 * 60e3);
+        if (oposto) {
+          const d = s.tendencia_dist, aFavor = d != null && Math.abs(d) >= 2 && ((d < 0 && s.lado === "VENDA") || (d > 0 && s.lado === "COMPRA"));
+          if (!aFavor) { s._fora = true; s._motivoFora = d == null || Math.abs(d) < 2 ? "sinais opostos sem tendência definida" : "contra a tendência no desempate"; s._rs = 0; s._aberto = 0; continue; }
+        }
+      }
+      if (s.criada >= CART.limiteDesde && (vivas.length >= CART.maxAbertas || vivas.some(o => o.lado !== s.lado))) { s._fora = true; s._motivoFora = "limite de risco"; s._rs = 0; s._aberto = 0; continue; }
       abertasCart.push(s);
     }
     if (s.tipo === "posicao" || s.stop == null) s._nocional = saldo * CART.fatiaPosicao * (s.prev ? Math.min(1, CART.volAlvo / s.prev) : 1);
@@ -374,7 +383,7 @@ function renderCarteira() {
   kpi("Contra a Selic", fbrl(c.lucro - c.selic), cor(c.lucro - c.selic));
   kpi("Maior queda", c.queda ? "−" + fnum(c.queda * 100, 1) + "%" : "0%");
   kpi("Capital p/ R$ 2 mil/mês no ritmo atual", c.ritmoMes > 0 && c.fechadas.length >= 10 ? fbrl(CART.metaMes / c.ritmoMes) : "—");
-  $("cart-nota").textContent = `Cada operação com stop arrisca 2% do saldo (≈ ${fbrl(c.saldo * CART.risco)}) até o stop, já contando as taxas; no máximo 2 ao mesmo tempo (4%) e nunca em lados opostos — sinais além disso contam no placar da hipótese, mas ficam fora da carteira. Posições de tendência usam até 10% do saldo cada, menos quando a volatilidade passa de 50% ao ano. Sem alavancagem acima do necessário. "Capital para R$ 2 mil" aparece depois de 10 operações fechadas. Simulação — não é recomendação.`;
+  $("cart-nota").textContent = `Cada operação com stop arrisca 2% do saldo (≈ ${fbrl(c.saldo * CART.risco)}) até o stop, já contando as taxas; no máximo 2 ao mesmo tempo (4%) e nunca em lados opostos; se duas regras mandarem lados opostos no mesmo momento, fica só a que estiver a favor da tendência (média de 50 dias; sem tendência clara, nenhuma) — sinais além disso contam no placar da hipótese, mas ficam fora da carteira. Posições de tendência usam até 10% do saldo cada, menos quando a volatilidade passa de 50% ao ano. Sem alavancagem acima do necessário. "Capital para R$ 2 mil" aparece depois de 10 operações fechadas. Simulação — não é recomendação.`;
   if (window.LightweightCharts) {
     if (!cartChart) {
       const css = getComputedStyle(document.documentElement);

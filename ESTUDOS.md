@@ -3,6 +3,13 @@
 Registro das pesquisas feitas fora do laboratório ao vivo: o que foi testado, como, e a conclusão.
 Regra do projeto: só vai ao laboratório o que passar no teste histórico com os parâmetros exatos.
 
+## Abrir compra e venda juntas quando o "tranco em 2h" está muito alto — 10/12/2026
+- **Ideia:** com o indicador de tranco em muito alto, abrir as duas pontas com stop; uma estopa cedo e a outra corre para o alvo.
+- **Teste:** BTC de 1 minuto (Bitstamp), 2021 a nov/2026; 2.165 momentos de nível muito alto, sem sobreposição; taxas de 0,05% por lado em cada ponta (0,20% no total). Três variantes fixadas antes: stop 0,5 / alvo 1,5; stop 0,5 / sem alvo (2h); stop 1 / alvo 2 (em múltiplos do "tranco" do momento).
+- **Resultado:** todas negativas, de −0,16% a −0,19% por evento, iguais nos dois períodos. Antes das taxas, o ganho bruto fica entre zero e +0,05%. As duas pontas estopam juntas (vai e volta) em 32% a 34% dos casos.
+- **Comparação:** o filtro melhora a taxa de acerto (39% contra 16% sem filtro), mas não paga o custo de operar as duas pontas. Mesmo com taxa de ordem limitada (0,02% por lado), o resultado continuaria levemente negativo.
+- **Conclusão:** reprovada. O indicador diz quando vai mexer, não para onde, e o mercado não continua depois do primeiro movimento o suficiente para compensar o vai e volta.
+
 ## Farmacêuticas e produtos revolucionários — 25/11/2026
 - **Base:** aprovações de medicamentos novos da FDA (CDER) de 2021 a 2026, mais Wegovy, Zepbound e 6 terapias gênicas (CBER). 202 eventos com ação negociável; retorno da ação descontado o índice do setor (XBI).
 - **"Revolucionário" (critério fixado antes de olhar preços):** doença antiga sem solução eficaz + o remédio resolve ou muda o curso + grande peso (muita gente, obesidade) ou doença hereditária. 28 eventos.

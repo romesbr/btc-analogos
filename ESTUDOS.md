@@ -3,6 +3,15 @@
 Registro das pesquisas feitas fora do laboratório ao vivo: o que foi testado, como, e a conclusão.
 Regra do projeto: só vai ao laboratório o que passar no teste histórico com os parâmetros exatos.
 
+## Ficar vendido na tendência de baixa e swing de correção — 15/12/2026
+- **Pergunta:** vender o BTC quando ele está abaixo da média de 50 dias teria aproveitado quedas como a de out–dez/2026 (−44%)?
+- **Teste:** BTC diário 2015–dez/2026; 0,05% por lado; funding real desde set/2019 (vendido recebe, comprado paga); sem alavancagem.
+- Média 50d só comprada (atual): Sharpe 1,36, pior queda −61%. Comprada e vendida: Sharpe 0,90, pior queda −65%. Só vendida abaixo da média: −7% ao ano, Sharpe 0,08, pior queda −90%.
+- Com tamanho pela volatilidade: comprada e vendida, Sharpe 1,17; só vendida, Sharpe 0,31.
+- Desde 24/10/2026 a venda teria rendido +65% a +68%, mas no histórico ela ganha nos anos de queda longa (2014, 2018) e perde muito nas correções de anos de alta (2017 −64%, 2024 −25%). Mesmo em 2022 ganhou pouco (+4% a +10%), por causa das altas violentas dentro da queda.
+- Swing de correção a favor da tendência (RSI de 2 dias extremo contra a tendência, 7 dias, stop de 2 ATR): Sharpe 0,29 a 0,47. Fraco.
+- **Conclusão:** acrescentar a venda à média de 50 dias piora o resultado histórico. A queda atual é o caso favorável, não o típico. Para ganhar na queda, o caminho em teste é o sinal de curto prazo "contra a multidão a favor da tendência" (contas compradas/vendidas), com stop e risco de 2%.
+
 ## Abrir compra e venda juntas quando o "tranco em 2h" está muito alto — 10/12/2026
 - **Ideia:** com o indicador de tranco em muito alto, abrir as duas pontas com stop; uma estopa cedo e a outra corre para o alvo.
 - **Teste:** BTC de 1 minuto (Bitstamp), 2021 a nov/2026; 2.165 momentos de nível muito alto, sem sobreposição; taxas de 0,05% por lado em cada ponta (0,20% no total). Três variantes fixadas antes: stop 0,5 / alvo 1,5; stop 0,5 / sem alvo (2h); stop 1 / alvo 2 (em múltiplos do "tranco" do momento).
